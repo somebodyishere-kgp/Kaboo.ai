@@ -435,13 +435,19 @@ def handle_call_tool(name: str, arguments: Optional[Dict[str, Any]] = None, stor
         return {"content": [{"type": "text", "text": json.dumps(payload, indent=2)}]}
 
     if name == "list_voice_profiles":
-        profiles = active_store.list_profiles()
+        try:
+            profiles = active_store.list_profiles()
+        except (ValueError, OSError) as exc:
+            return {"isError": True, "content": [{"type": "text", "text": f"[{type(exc).__name__}] {exc}"}]}
         return {"content": [{"type": "text", "text": json.dumps({"profiles": profiles}, indent=2)}]}
 
     if name == "prepare_voice_brief":
         author_id = _require_str(args, "author_id")
         topic = _require_str(args, "topic")
-        voice = active_store.load(author_id)
+        try:
+            voice = active_store.load(author_id)
+        except ValueError as exc:
+            return {"isError": True, "content": [{"type": "text", "text": str(exc)}]}
         if voice is None:
             return {
                 "isError": True,
@@ -469,29 +475,35 @@ def handle_call_tool(name: str, arguments: Optional[Dict[str, Any]] = None, stor
     if name == "check_draft_hygiene":
         draft_text = _require_str(args, "draft_text")
         author_id = args.get("author_id")
-        voice = active_store.load(author_id) if isinstance(author_id, str) and author_id.strip() else None
+        try:
+            voice = active_store.load(author_id) if isinstance(author_id, str) and author_id.strip() else None
+        except ValueError as exc:
+            return {"isError": True, "content": [{"type": "text", "text": str(exc)}]}
         facts = _optional_str_list(args, "facts_or_notes")
         run_neural = bool(args.get("run_neural_detector", True))
         metrics_ver = str(args.get("metrics_version", "v1") or "v1").strip().lower()
         if metrics_ver not in ("v1", "v2"):
             raise InvalidParamsError("Argument 'metrics_version' must be 'v1' or 'v2'.")
-        report = HygieneAuditor.audit(
-            draft_text=draft_text,
-            voice=voice,
-            facts_or_notes=facts,
-            run_neural_detector=run_neural,
-        )
-        payload = report.to_dict()
-        if metrics_ver == "v2":
-            orig_ref = args.get("original_text")
-            orig_str = orig_ref.strip() if isinstance(orig_ref, str) and orig_ref.strip() else draft_text
-            payload["quality_metrics_v2"] = QualityEvaluatorV2.evaluate(
-                original_text=orig_str,
-                revised_text=draft_text,
+        try:
+            report = HygieneAuditor.audit(
+                draft_text=draft_text,
                 voice=voice,
-                run_neural_detector=run_neural,
                 facts_or_notes=facts,
-            ).to_dict()
+                run_neural_detector=run_neural,
+            )
+            payload = report.to_dict()
+            if metrics_ver == "v2":
+                orig_ref = args.get("original_text")
+                orig_str = orig_ref.strip() if isinstance(orig_ref, str) and orig_ref.strip() else draft_text
+                payload["quality_metrics_v2"] = QualityEvaluatorV2.evaluate(
+                    original_text=orig_str,
+                    revised_text=draft_text,
+                    voice=voice,
+                    run_neural_detector=run_neural,
+                    facts_or_notes=facts,
+                ).to_dict()
+        except (FileNotFoundError, RuntimeError, OSError) as exc:
+            return {"isError": True, "content": [{"type": "text", "text": f"[{type(exc).__name__}] {exc}"}]}
         return {"content": [{"type": "text", "text": json.dumps(payload, indent=2)}]}
 
     if name == "learn_from_edits":
@@ -517,7 +529,10 @@ def handle_call_tool(name: str, arguments: Optional[Dict[str, Any]] = None, stor
     if name == "humanize_flagged_spans":
         draft_text = _require_str(args, "draft_text")
         author_id = args.get("author_id")
-        voice = active_store.load(author_id) if isinstance(author_id, str) and author_id.strip() else None
+        try:
+            voice = active_store.load(author_id) if isinstance(author_id, str) and author_id.strip() else None
+        except ValueError as exc:
+            return {"isError": True, "content": [{"type": "text", "text": str(exc)}]}
         strength = str(args.get("strength", "balanced") or "balanced")
         max_edits = int(args.get("max_edits", 4))
         num_candidates = int(args.get("num_candidates", 3))
@@ -539,6 +554,11 @@ def handle_call_tool(name: str, arguments: Optional[Dict[str, Any]] = None, stor
             )
         except ValueError as exc:
             raise InvalidParamsError(str(exc)) from exc
+        except (FileNotFoundError, RuntimeError, OSError) as exc:
+            return {
+                "isError": True,
+                "content": [{"type": "text", "text": f"[{type(exc).__name__}] {exc}"}],
+            }
         return {"content": [{"type": "text", "text": json.dumps(report.to_dict(), indent=2)}]}
 
     return {"isError": True, "content": [{"type": "text", "text": f"Unknown tool: '{name}'"}]}

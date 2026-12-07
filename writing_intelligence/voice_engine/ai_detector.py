@@ -14,7 +14,9 @@ DELIteraTeR-style `flagged_spans` identifying exact synthetic ridges to revise.
 """
 
 from dataclasses import asdict, dataclass, field
+import gc
 import json
+import logging
 import math
 from pathlib import Path
 import re
@@ -58,9 +60,10 @@ class AIDetectionReport:
     flagged_spans: List[SpanDetection] = field(default_factory=list)
     flagged_sentences: List[SentenceDetection] = field(default_factory=list)
     signals: Dict[str, float] = field(default_factory=dict)
+    fallback_reason: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
+        out = {
             "ai_probability": self.ai_probability,
             "human_probability": self.human_probability,
             "verdict": self.verdict,
@@ -72,6 +75,9 @@ class AIDetectionReport:
             "flagged_sentences": [asdict(s) for s in self.flagged_sentences],
             "signals": self.signals,
         }
+        if self.fallback_reason:
+            out["fallback_reason"] = self.fallback_reason
+        return out
 
 
 def _split_prose_paragraphs(text: str) -> List[str]:
@@ -211,6 +217,14 @@ class AIDetector:
         return tok, mod
 
     @classmethod
+    def release_cached_lm(cls) -> None:
+        """Release cached detector causal LM weights to reclaim host/GPU memory."""
+        cls._cached_model = None
+        cls._cached_tokenizer = None
+        cls._cached_repo = None
+        gc.collect()
+
+    @classmethod
     def _score_vector(cls, feature_map: Dict[str, float], weights_cfg: Dict[str, Any]) -> float:
         names = weights_cfg["feature_names"]
         means = weights_cfg["scaler_mean"]
@@ -265,10 +279,17 @@ class AIDetector:
             import torch.nn.functional as F
 
             tok, mod = cls._ensure_lm(repo_id)
-        except Exception:
-            return cls._fallback_report(clean, paras, d_feats, weights_cfg)
+        except (ImportError, FileNotFoundError) as exc:
+            logging.getLogger("kaboo.ai_detector").info("Using discourse fallback (%s)", exc)
+            return cls._fallback_report(clean, paras, d_feats, weights_cfg, fallback_reason=str(exc))
+        except Exception as exc:
+            logging.getLogger("kaboo.ai_detector").warning("Neural AI detector failed (%s); falling back to discourse.", exc)
+            return cls._fallback_report(
+                clean, paras, d_feats, weights_cfg, fallback_reason=f"{type(exc).__name__}: {exc}"
+            )
 
         # Tokenize whole document & preserve exact paragraph + sentence token spans for localization
+        # Replace bare URLs before neural tokenization so rare path tokens do not inflate tail1k.
         para_token_spans: List[Tuple[int, int, str]] = []
         sent_token_spans: List[Tuple[int, int, int, int, str]] = []
         all_ids: List[int] = []
@@ -278,7 +299,8 @@ class AIDetector:
             start_p = len(all_ids)
             p_sents = [s.strip() for s in NonDestructivePreprocessor.segment_sentences(p) if s.strip()] or [p]
             for s_idx, sent in enumerate(p_sents):
-                s_ids = tok.encode(sent, add_special_tokens=False)
+                neural_sent = re.sub(r"https?://\S+", "the site", sent)
+                s_ids = tok.encode(neural_sent, add_special_tokens=False)
                 start_s = len(all_ids)
                 all_ids.extend(s_ids)
                 end_s = len(all_ids)
@@ -509,6 +531,7 @@ class AIDetector:
         paras: List[str],
         d_feats: Dict[str, float],
         weights_cfg: Dict[str, Any],
+        fallback_reason: Optional[str] = None,
     ) -> AIDetectionReport:
         """Discourse-only estimate when neural LM cannot load."""
         score = 0.25
@@ -562,4 +585,5 @@ class AIDetector:
             paragraph_heatmap=heatmap,
             flagged_spans=flagged_spans[:4],
             signals={k: round(v, 4) for k, v in d_feats.items()},
+            fallback_reason=fallback_reason,
         )

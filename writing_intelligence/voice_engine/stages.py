@@ -12,6 +12,7 @@ Breaks Stage-2 rewriting into explicit, single-responsibility stages:
 
 from dataclasses import dataclass, field
 import json
+import logging
 import os
 from pathlib import Path
 import re
@@ -103,6 +104,33 @@ class StructuralPreparer:
             paragraph_num_counts=para_nums,
         )
 
+    @staticmethod
+    def protect_urls(text: str) -> Tuple[str, Dict[str, str]]:
+        """Replace URLs with plain alphabetic tokens during Stage-4 paraphrasing so models don't corrupt links."""
+        mapping: Dict[str, str] = {}
+        tags = ("Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta")
+
+        def _repl(match: re.Match) -> str:
+            raw = match.group(0)
+            trail = ""
+            while raw and raw[-1] in ".,;:!?)":
+                trail = raw[-1] + trail
+                raw = raw[:-1]
+            idx = len(mapping)
+            token = f"ProjectLink{tags[idx] if idx < len(tags) else idx}"
+            mapping[token] = raw
+            return token + trail
+
+        return re.sub(r"https?://\S+", _repl, text), mapping
+
+    @staticmethod
+    def restore_urls(text: str, mapping: Dict[str, str]) -> str:
+        """Restore protected URL tokens verbatim after Stage-4 generation."""
+        out = text
+        for token, url in mapping.items():
+            out = re.sub(re.escape(token), lambda _: url, out, flags=re.IGNORECASE)
+        return out
+
 
 class CandidateGenerator:
     """Stage 4: Pluggable candidate generation (AuthorMist/GGUF, Ollama, OpenAI-compatible APIs)."""
@@ -155,11 +183,25 @@ class CandidateGenerator:
 
     @staticmethod
     def _post_json(url: str, payload: Dict[str, Any], headers: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
-        """POST JSON payload and return parsed JSON object."""
+        """POST JSON payload and return parsed JSON object with clear provider error messages."""
         req_headers = {"Content-Type": "application/json", **(headers or {})}
         req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=req_headers, method="POST")
-        with urllib.request.urlopen(req, timeout=180) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+        try:
+            with urllib.request.urlopen(req, timeout=180) as resp:
+                raw_body = resp.read().decode("utf-8", errors="replace")
+        except urllib.error.HTTPError as exc:
+            err_body = ""
+            try:
+                err_body = exc.read().decode("utf-8", errors="replace")[:300]
+            except Exception:
+                pass
+            raise RuntimeError(f"Provider HTTP {exc.code} from {url}: {err_body or exc.reason}") from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise RuntimeError(f"Failed connecting to provider endpoint {url}: {exc}") from exc
+        try:
+            return json.loads(raw_body)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(f"Provider {url} returned invalid JSON: {exc}") from exc
 
     @classmethod
     def run_ollama_chat(
@@ -307,6 +349,12 @@ class CandidateGenerator:
         prefill: str = "",
     ) -> str:
         """Execute AuthorMist-3B via llama-completion subprocess using canonical paraphrase conditioning."""
+        if not Path(exe_path).exists():
+            raise FileNotFoundError(f"llama-completion binary not found at '{exe_path}'.")
+        if not Path(gguf_path).exists():
+            raise FileNotFoundError(f"GGUF checkpoint not found at '{gguf_path}'.")
+
+        QualityEvaluatorV2.release_cached_models()
         prompt_user = cls._build_paraphrase_prompt(block_text)
         chatml = (
             "<|im_start|>user\n"
@@ -314,6 +362,7 @@ class CandidateGenerator:
             f"<|im_start|>assistant\n{prefill}"
         )
         word_budget = max(120, min(900, int(len(block_text.split()) * 2.2) + 80))
+        ctx_len = max(512, min(2048, int(len(chatml.split()) * 1.8) + word_budget + 192))
         threads = str(max(2, min(8, (os.cpu_count() or 4) - 1)))
 
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".txt", delete=False) as tf:
@@ -321,26 +370,43 @@ class CandidateGenerator:
             prompt_file = tf.name
 
         try:
-            cmd = [
-                exe_path,
-                "-m", gguf_path,
-                "-f", prompt_file,
-                "-no-cnv",
-                "--no-display-prompt",
-                "--no-warmup",
-                "-c", "2048",
-                "-n", str(word_budget),
-                "-t", threads,
-                "-s", str(seed),
-                "--temp", f"{temp:.2f}",
-                "--top-p", f"{top_p:.2f}",
-                "--min-p", f"{min_p:.2f}",
-                "--repeat-penalty", f"{rep_penalty:.2f}",
-                "-r", "<|im_end|>",
-            ]
-            proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=240)
+            def _invoke(ctx: int) -> subprocess.CompletedProcess:
+                cmd = [
+                    exe_path,
+                    "-m", gguf_path,
+                    "-f", prompt_file,
+                    "-no-cnv",
+                    "--no-display-prompt",
+                    "--no-warmup",
+                    "-c", str(ctx),
+                    "-n", str(word_budget),
+                    "-t", threads,
+                    "-s", str(seed),
+                    "--temp", f"{temp:.2f}",
+                    "--top-p", f"{top_p:.2f}",
+                    "--min-p", f"{min_p:.2f}",
+                    "--repeat-penalty", f"{rep_penalty:.2f}",
+                    "-r", "<|im_end|>",
+                ]
+                return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=240)
+
+            try:
+                proc = _invoke(ctx_len)
+                if proc.returncode != 0 and ctx_len > 512 and "unable to create context" in (proc.stderr or "").lower():
+                    logging.getLogger("kaboo.stages").warning(
+                        "llama-completion context %d failed (low RAM/pagefile); retrying with -c 512.", ctx_len
+                    )
+                    proc = _invoke(512)
+            except subprocess.TimeoutExpired as exc:
+                raise RuntimeError(f"llama-completion timed out after {exc.timeout}s for '{Path(gguf_path).name}'.") from exc
+            except OSError as exc:
+                raise RuntimeError(f"Failed to execute llama-completion ('{exe_path}'): {exc}") from exc
+
             if proc.returncode != 0:
-                raise RuntimeError(f"llama-completion exited {proc.returncode}: {(proc.stderr or '')[-300:]}")
+                stderr_tail = (proc.stderr or "").strip()[-400:]
+                raise RuntimeError(
+                    f"llama-completion failed (exit {proc.returncode}) using '{Path(gguf_path).name}': {stderr_tail or 'no stderr output'}"
+                )
             raw = proc.stdout or ""
             if prefill:
                 raw = re.sub(r"\s{2,}", " ", (prefill + raw).strip())
@@ -440,15 +506,18 @@ class CandidateSelector:
                 embs = QualityEvaluatorV2._mean_pool_embeddings(tok, mod, [orig, rev])
                 return float(torch.sum(embs[0] * embs[1]).item())
 
-            return float(QualityEvaluatorV2._with_model(QualityEvaluatorV2.STS_REPO, AutoModel, True, _run))
+            return float(QualityEvaluatorV2._with_model(QualityEvaluatorV2.STS_REPO, AutoModel, False, _run))
         except FileNotFoundError:
+            return 1.0
+        except Exception as exc:
+            logging.getLogger("kaboo.stages").warning("MiniLM STS scoring skipped: %s", exc)
             return 1.0
 
     @staticmethod
     def safe_nli_max_contradiction(orig: str, rev: str) -> float:
         """Return max un-entailed forward NLI contradiction score when DeBERTa NLI is cached locally."""
         try:
-            _, _, max_contra, flagged = QualityEvaluatorV2._score_nli(orig, rev, keep_cached=True)
+            _, _, max_contra, flagged = QualityEvaluatorV2._score_nli(orig, rev, keep_cached=False)
             unentailed = [
                 float(f["contradiction"])
                 for f in flagged
@@ -457,16 +526,25 @@ class CandidateSelector:
             return max(unentailed) if unentailed else (float(max_contra) if not flagged else 0.0)
         except FileNotFoundError:
             return 0.0
+        except Exception as exc:
+            logging.getLogger("kaboo.stages").warning("DeBERTa NLI scoring skipped: %s", exc)
+            return 0.0
 
     @staticmethod
     def distributional_ai_penalty(rep: Any, cand_text: str, orig_text: Optional[str] = None) -> float:
-        """Penalize uniform cadence, top-100 token predictability, low lexical tail, and untouched LLM lines."""
+        """Penalize deep token curvature, top-100 predictability, uniform cadence, and untouched LLM lines."""
         sig = getattr(rep, "signals", None) or {}
         top100 = float(sig.get("win_top100_mean", 0.75))
         tail1k = float(sig.get("win_tail1k_mean", 0.10))
         sent_cv = float(sig.get("sent_cv", 0.45))
+        z_mean = float(sig.get("win_z_mean", 0.0))
+        z_min = float(sig.get("win_z_min", 0.0))
         sents = [s.strip() for s in NonDestructivePreprocessor.segment_sentences(cand_text) if s.strip()]
         pen = max(0.0, top100 - 0.75) * 110.0 + max(0.0, 0.10 - tail1k) * 90.0
+        if z_mean < -4.2:
+            pen += (-4.2 - z_mean) * 6.0
+        if z_min < -5.5:
+            pen += (-5.5 - z_min) * 5.0
         if len(sents) >= 3:
             pen += max(0.0, 0.42 - sent_cv) * 18.0
         if orig_text:
@@ -541,6 +619,8 @@ class CandidateSelector:
         mode: str,
         dist_pen: float = 0.0,
         nli_contra: float = 0.0,
+        win_z_mean: float = 0.0,
+        win_z_min: float = 0.0,
     ) -> bool:
         targets = MODE_TARGETS[mode]
         return (
@@ -548,8 +628,18 @@ class CandidateSelector:
             and max_para_ai <= targets["target_para_ai"]
             and dist_pen <= 4.0
             and nli_contra < 0.85
+            and win_z_mean >= -4.5
+            and win_z_min >= -5.8
         )
 
     @staticmethod
-    def needs_escalation(after_doc_ai: float, after_max_para: float, mode: str) -> bool:
-        return mode == "balanced" and (after_doc_ai > 42.0 or after_max_para > 50.0)
+    def needs_escalation(
+        after_doc_ai: float,
+        after_max_para: float,
+        mode: str,
+        win_z_mean: float = 0.0,
+        win_z_min: float = 0.0,
+    ) -> bool:
+        return mode == "balanced" and (
+            after_doc_ai > 42.0 or after_max_para > 50.0 or win_z_mean < -4.5 or win_z_min < -5.8
+        )

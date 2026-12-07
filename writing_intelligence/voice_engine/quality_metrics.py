@@ -11,6 +11,7 @@ Provides non-circular, interpretable diagnostics beyond raw AI detection:
 """
 
 from dataclasses import asdict, dataclass, field
+import logging
 import math
 import re
 import statistics
@@ -425,8 +426,10 @@ class QualityEvaluator:
                 cos, p_orig, p_rev = cls._neural_similarity_and_ppl(orig, rev)
                 neural_cos = max(0.0, min(1.0, cos))
                 ppl_ratio = round(p_rev / max(p_orig, 1.0), 3)
-            except Exception:
-                pass
+            except Exception as exc:
+                logging.getLogger("kaboo.quality_metrics").warning(
+                    "Neural similarity/perplexity skipped: %s", exc
+                )
 
         sem_close = max(0.0, round(100.0 * (0.55 * neural_cos + 0.45 * content_recall - 0.5 * len_pen), 1))
 

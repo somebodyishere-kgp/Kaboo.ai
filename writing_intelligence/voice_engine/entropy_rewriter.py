@@ -133,9 +133,10 @@ class EntropyRewriteReport:
     fact_lock_failures: int = 0
     quality_metrics: Dict[str, Any] = field(default_factory=dict)
     stages_executed: List[str] = field(default_factory=list)
+    warnings: List[str] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
+        out = {
             "strength": self.strength,
             "generator_model": self.generator_model,
             "scorer_model": self.scorer_model,
@@ -152,6 +153,9 @@ class EntropyRewriteReport:
             "quality_metrics": self.quality_metrics,
             "edits": [asdict(e) for e in self.edits],
         }
+        if self.warnings:
+            out["warnings"] = self.warnings
+        return out
 
 
 class FactLockVerifier:
@@ -476,6 +480,19 @@ class EntropyRewriter:
     def _distributional_ai_penalty(rep: Any, cand_text: str, orig_text: Optional[str] = None) -> float:
         return CandidateSelector.distributional_ai_penalty(rep, cand_text, orig_text=orig_text)
 
+    @staticmethod
+    def _generate_preserving_urls(
+        generate_fn: Callable[[str, float, int, str], str],
+        src_text: str,
+        temp: float,
+        seed: int,
+        prefill: str = "",
+    ) -> str:
+        """Mask URLs cleanly across Stage-4 generation and restore them before FactLock."""
+        masked, url_map = StructuralPreparer.protect_urls(src_text)
+        raw_out = generate_fn(masked, temp, seed, prefill)
+        return StructuralPreparer.restore_urls(raw_out, url_map) if url_map else raw_out
+
     @classmethod
     def _pick_best_segment_candidate(
         cls,
@@ -514,14 +531,14 @@ class EntropyRewriter:
                 best_seg = s_cand
 
         for temp, seed in zip(temps, seeds_seq):
-            _try_accept(generate_fn(rewrite_src, temp, seed, ""))
+            _try_accept(cls._generate_preserving_urls(generate_fn, rewrite_src, temp, seed, ""))
             if best_seg is not None and best_seg_obj <= target_para_ai * 0.65:
                 break
 
         if best_seg is None and allow_prefill and last_missing_ents:
             pf = CandidateGenerator.entity_prefill_for(orig_seg, last_missing_ents)
             if pf:
-                _try_accept(generate_fn(rewrite_src, temps[-1], seeds_seq[0] + 97, pf))
+                _try_accept(cls._generate_preserving_urls(generate_fn, rewrite_src, temps[-1], seeds_seq[0] + 97, pf))
 
         if best_seg is not None and orig_seg_rep.ai_probability >= 40.0 and best_seg_ai > orig_seg_rep.ai_probability + 2.0:
             return None, orig_seg_rep.ai_probability, fl_fails
@@ -554,7 +571,15 @@ class EntropyRewriter:
                 else cur_rep.ai_probability
             )
             cur_p_nli = CandidateSelector.safe_nli_max_contradiction(p_text, para_out[p_idx])
-            if CandidateSelector.meets_ai_targets(cur_rep.ai_probability, cur_p_ai, mode, cur_dist_pen, cur_p_nli):
+            if CandidateSelector.meets_ai_targets(
+                cur_rep.ai_probability,
+                cur_p_ai,
+                mode,
+                cur_dist_pen,
+                cur_p_nli,
+                win_z_mean=float(cur_rep.signals.get("win_z_mean", 0.0)),
+                win_z_min=float(cur_rep.signals.get("win_z_min", 0.0)),
+            ):
                 continue
 
             refine_specs = (
@@ -569,7 +594,7 @@ class EntropyRewriter:
             )
             rewrite_p = StructuralPreparer.split_long_colon_sentences(p_text)
             for r_temp, r_seed in refine_specs:
-                r_cand = generate_fn(rewrite_p, r_temp, r_seed, "")
+                r_cand = cls._generate_preserving_urls(generate_fn, rewrite_p, r_temp, r_seed, "")
                 if not FactLockVerifier.verify(p_text, r_cand).passed:
                     fl_fails += 1
                     continue
@@ -655,7 +680,7 @@ class EntropyRewriter:
             for c_idx in range(k_blocks):
                 temp = min(0.79, temp_base + 0.03 * c_idx)
                 seed = seeds[c_idx] if c_idx < len(seeds) else (31 + c_idx * 11)
-                cand = generate_fn(clean, temp, seed, "")
+                cand = cls._generate_preserving_urls(generate_fn, clean, temp, seed, "")
                 if FactLockVerifier.verify(clean, cand).passed:
                     candidates.append(cand)
                 else:
@@ -673,6 +698,8 @@ class EntropyRewriter:
                     mode,
                     CandidateSelector.distributional_ai_penalty(crep, cand, clean),
                     CandidateSelector.safe_nli_max_contradiction(clean, cand),
+                    win_z_mean=float(crep.signals.get("win_z_mean", 0.0)),
+                    win_z_min=float(crep.signals.get("win_z_min", 0.0)),
                 ):
                     need_para_opt = False
                     break
@@ -854,6 +881,11 @@ class EntropyRewriter:
 
         before_report = AIDetector.analyze(clean, allow_neural=True)
         if before_report.detector_mode != "neural_windowed_v1":
+            warn_msg = (
+                f"Neural AI detector unavailable ({before_report.fallback_reason}); returned draft unrewritten."
+                if before_report.fallback_reason
+                else "Draft is below minimum neural window length (24 tokens) or neural detector disabled; returned unrewritten."
+            )
             return EntropyRewriteReport(
                 strength=mode,
                 generator_model=cls.GENERATOR_REPO,
@@ -864,6 +896,7 @@ class EntropyRewriter:
                 after_ai_probability=before_report.ai_probability,
                 before_win_z_mean=float(before_report.signals.get("win_z_mean", 0.0)),
                 after_win_z_mean=float(before_report.signals.get("win_z_mean", 0.0)),
+                warnings=[warn_msg],
             )
 
         gen_spec = (
@@ -893,7 +926,13 @@ class EntropyRewriter:
                     if after_rep.paragraph_heatmap
                     else after_rep.ai_probability
                 )
-                if CandidateSelector.needs_escalation(report.after_ai_probability, after_max_para, mode):
+                if CandidateSelector.needs_escalation(
+                    report.after_ai_probability,
+                    after_max_para,
+                    mode,
+                    win_z_mean=float(after_rep.signals.get("win_z_mean", 0.0)),
+                    win_z_min=float(after_rep.signals.get("win_z_min", 0.0)),
+                ):
                     strong_report = cls._rewrite_with_provider(
                         clean=report.revised_text,
                         mode="strong",

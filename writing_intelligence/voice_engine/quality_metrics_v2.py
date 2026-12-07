@@ -14,6 +14,7 @@ research-backed pretrained transformers alongside deterministic Fact Lock checks
 
 from dataclasses import asdict, dataclass, field
 import gc
+import logging
 import re
 import statistics
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -92,6 +93,20 @@ class QualityEvaluatorV2:
     _model_cache: Dict[str, Tuple[Any, Any]] = {}
 
     @classmethod
+    def release_cached_models(cls) -> None:
+        """Evict cached encoder weights from RAM/VRAM before launching external GGUF runtimes."""
+        if cls._model_cache:
+            cls._model_cache.clear()
+        gc.collect()
+        try:
+            import torch
+
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except Exception:
+            pass
+
+    @classmethod
     def _load_model(cls, repo_id: str, auto_cls: Any, keep_cached: bool) -> Tuple[Any, Any]:
         if keep_cached and repo_id in cls._model_cache:
             return cls._model_cache[repo_id]
@@ -104,8 +119,21 @@ class QualityEvaluatorV2:
                 f"Local HF cache missing snapshot for '{repo_id}'. "
                 "Download it once to evaluate with QualityEvaluatorV2 offline."
             )
-        tok = AutoTokenizer.from_pretrained(snap, local_files_only=True)
-        mod = auto_cls.from_pretrained(snap, local_files_only=True)
+        try:
+            tok = AutoTokenizer.from_pretrained(snap, local_files_only=True)
+            mod = auto_cls.from_pretrained(snap, local_files_only=True)
+        except OSError as exc:
+            logging.getLogger("kaboo.quality_v2").warning(
+                "Evicting cached encoders after OS memory error loading %s: %s", repo_id, exc
+            )
+            cls.release_cached_models()
+            try:
+                tok = AutoTokenizer.from_pretrained(snap, local_files_only=True)
+                mod = auto_cls.from_pretrained(snap, local_files_only=True)
+            except OSError as retry_exc:
+                raise RuntimeError(
+                    f"Unable to load quality model '{repo_id}' (free RAM/pagefile may be exhausted): {retry_exc}"
+                ) from retry_exc
         mod.eval()
         if keep_cached:
             cls._model_cache[repo_id] = (tok, mod)

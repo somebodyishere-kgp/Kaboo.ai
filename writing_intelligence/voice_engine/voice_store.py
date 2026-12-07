@@ -8,6 +8,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 import difflib
 import json
+import logging
 from pathlib import Path
 import re
 import statistics
@@ -71,7 +72,10 @@ def _update_active_lexicon(
             if prev_dt.tzinfo is None:
                 prev_dt = prev_dt.replace(tzinfo=timezone.utc)
             age_days = max(0.0, (ref_now - prev_dt).total_seconds() / 86400.0)
-        except Exception:
+        except (ValueError, TypeError) as exc:
+            logging.getLogger("kaboo.voice_store").warning(
+                "Invalid last_seen timestamp %r for lexicon word %r: %s", last_seen, word, exc
+            )
             age_days = 0.0
         new_w = raw_w * (0.5 ** (age_days / max(half_life_days, 1.0)))
         if new_w >= 0.05:
@@ -419,7 +423,10 @@ class VoiceStore:
         clean_id = re.sub(r"[^a-zA-Z0-9_\-]", "_", author_id.strip().lower())
         vpath = self._voice_path(clean_id)
         if vpath.exists():
-            data = json.loads(vpath.read_text(encoding="utf-8"))
+            try:
+                data = json.loads(vpath.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, OSError) as exc:
+                raise ValueError(f"Failed reading voice profile '{vpath.name}': {exc}") from exc
             pa_data = data.get("personal_anchors") or {}
             samples = data.get("samples", [])
             ctx_samples = data.get("context_samples") or ({"general": list(samples)} if samples else {})
@@ -450,7 +457,10 @@ class VoiceStore:
         if not lpath.exists():
             return None
 
-        pdata = json.loads(lpath.read_text(encoding="utf-8"))
+        try:
+            pdata = json.loads(lpath.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError) as exc:
+            raise ValueError(f"Failed reading legacy profile '{lpath.name}': {exc}") from exc
         raw_corpus = pdata.get("raw_corpus") or pdata.get("corpus_text") or ""
         samples = split_corpus_samples(raw_corpus)
 

@@ -114,10 +114,12 @@ class LocalTransformerGenerator:
                         print(f"[LocalTransformerGenerator] Online loaded {repo}!")
                         return True
                     except Exception as e2:
+                        last_err = f"local={e}; remote={e2}"
                         continue
 
-        print("[LocalTransformerGenerator] Could not load any local model.")
-        return False
+        raise RuntimeError(
+            f"Could not load local transformer generator from {candidates}: {last_err if 'last_err' in locals() else 'unknown error'}"
+        )
 
     def get_layer_modules(self) -> List[torch.nn.Module]:
         """Returns the list of transformer block layers for hook registration."""
@@ -147,8 +149,8 @@ class LocalTransformerGenerator:
             messages.append({"role": "user", "content": user_message})
             try:
                 return self.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
-            except Exception:
-                pass
+            except Exception as exc:
+                print(f"[LocalTransformerGenerator] Chat template fallback used: {exc}")
 
         if system_instruction:
             return f"System: {system_instruction}\nUser: {user_message}\nAssistant:"
