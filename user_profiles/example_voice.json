@@ -1,0 +1,422 @@
+{
+  "author_id": "example",
+  "display_name": "Example Writer",
+  "samples": [
+    "Most technical writing fails because it tries to sound impressive instead of being clear. When you debug a broken service at 2 AM, you do not want sweeping metaphors about digital transformation. You want exact logs, timestamps, and the three lines of config that changed.",
+    "I have learned to distrust clean postmortems. Real incidents are messy: someone muted an alert six weeks ago, two retries stacked on top of each other, and the failover script pointed at a stale staging bucket. Write down what actually broke first.",
+    "Short paragraphs help readers breathe. Keep concrete numbers visible, cut decorative adjectives, and state the conclusion upfront before unpacking edge cases."
+  ],
+  "raw_corpus": "Most technical writing fails because it tries to sound impressive instead of being clear. When you debug a broken service at 2 AM, you do not want sweeping metaphors about digital transformation. You want exact logs, timestamps, and the three lines of config that changed.\n\n---\n\nI have learned to distrust clean postmortems. Real incidents are messy: someone muted an alert six weeks ago, two retries stacked on top of each other, and the failover script pointed at a stale staging bucket. Write down what actually broke first.\n\n---\n\nShort paragraphs help readers breathe. Keep concrete numbers visible, cut decorative adjectives, and state the conclusion upfront before unpacking edge cases.",
+  "word_count": 108,
+  "sample_count": 3,
+  "quality_status": "insufficient",
+  "personal_anchors": {
+    "lived_experiences": [],
+    "strong_opinions": [
+      "Specific incident details beat abstract best practices"
+    ],
+    "verified_facts": [],
+    "phrases_to_avoid": [
+      "digital transformation",
+      "game-changer",
+      "at the end of the day"
+    ]
+  },
+  "style_metrics": {
+    "mean_sentence_length": 13.0,
+    "sentence_length_std": 9.0,
+    "fragment_ratio": 0.2,
+    "long_sentence_ratio": 0.1,
+    "contraction_per_100w": 0.0,
+    "contraction_density": 0.0,
+    "first_person_singular_density": 0.93,
+    "second_person_density": 2.78,
+    "semicolon_density": 0.0,
+    "dash_density": 3.7,
+    "parentheses_density": 0.0,
+    "question_ratio": 0.0,
+    "carrier_ratio": 0.8,
+    "paragraph_word_mean": 36,
+    "paragraph_word_std": 13.1,
+    "uses_headings": false,
+    "uses_lists": false,
+    "uses_blockquotes": false,
+    "uses_bold": false,
+    "uses_inline_code": false
+  },
+  "context_samples": {
+    "general": [
+      "Most technical writing fails because it tries to sound impressive instead of being clear. When you debug a broken service at 2 AM, you do not want sweeping metaphors about digital transformation. You want exact logs, timestamps, and the three lines of config that changed.",
+      "I have learned to distrust clean postmortems. Real incidents are messy: someone muted an alert six weeks ago, two retries stacked on top of each other, and the failover script pointed at a stale staging bucket. Write down what actually broke first.",
+      "Short paragraphs help readers breathe. Keep concrete numbers visible, cut decorative adjectives, and state the conclusion upfront before unpacking edge cases."
+    ]
+  },
+  "context_metrics": {
+    "general": {
+      "mean_sentence_length": 13.0,
+      "sentence_length_std": 9.0,
+      "fragment_ratio": 0.2,
+      "long_sentence_ratio": 0.1,
+      "contraction_per_100w": 0.0,
+      "contraction_density": 0.0,
+      "first_person_singular_density": 0.93,
+      "second_person_density": 2.78,
+      "semicolon_density": 0.0,
+      "dash_density": 3.7,
+      "parentheses_density": 0.0,
+      "question_ratio": 0.0,
+      "carrier_ratio": 0.8,
+      "paragraph_word_mean": 36,
+      "paragraph_word_std": 13.1,
+      "uses_headings": false,
+      "uses_lists": false,
+      "uses_blockquotes": false,
+      "uses_bold": false,
+      "uses_inline_code": false
+    }
+  },
+  "edit_deltas": [],
+  "active_lexicon": {
+    "want": {
+      "weight": 1.0,
+      "count": 2,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "technical": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "writing": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "fails": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "because": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "tries": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "sound": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "impressive": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "instead": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "clear": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "debug": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "broken": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "service": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "sweeping": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "metaphors": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "digital": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "transformation": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "exact": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "logs": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "timestamps": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "three": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "lines": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "config": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "changed": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "learned": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "distrust": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "clean": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "postmortems": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "real": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "incidents": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "messy": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "someone": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "muted": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "alert": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "weeks": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "retries": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "stacked": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "each": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "other": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "failover": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "script": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "pointed": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "stale": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "staging": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "bucket": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "write": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "down": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "actually": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "broke": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "first": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "short": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "paragraphs": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "help": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "readers": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "breathe": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "keep": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "concrete": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "numbers": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "visible": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "decorative": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "adjectives": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "state": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "conclusion": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "upfront": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "before": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "unpacking": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "edge": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    },
+    "cases": {
+      "weight": 0.5,
+      "count": 1,
+      "last_seen": "2026-12-07T10:53:15.513661+00:00"
+    }
+  },
+  "updated_at": "2026-12-07T10:53:15.516859+00:00"
+}

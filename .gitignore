@@ -1,0 +1,41 @@
+# Local runtime binaries and model weights
+.runtime/
+*.gguf
+*.bin
+*.safetensors
+*.pt
+*.pth
+*.onnx
+/models/
+
+# Personal voice profiles, local tests, experiments & secrets
+/tests/
+/experiments/
+/user_profiles/*
+!/user_profiles/example_voice.json
+personal_voice_*
+.env
+.env.*
+
+# Python caches, packaging, and test artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+toast_test_tmp/
+
+# OS & temporary artifacts
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+scratch/
+

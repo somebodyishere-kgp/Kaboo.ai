@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "writing-intelligence"
+version = "0.2.0"
+description = "Voice-conditioned writing synthesis, multi-stage distributional humanization, and pretrained multi-encoder verification over MCP."
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.10"
+keywords = ["nlp", "stylometry", "mcp", "writing", "humanization", "ai-detection", "nli"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Text Processing :: Linguistic",
+]
+dependencies = [
+    "numpy>=1.24.0",
+    "scipy>=1.10.0",
+    "scikit-learn>=1.3.0",
+    "torch>=2.1.0",
+    "transformers>=4.40.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.4.0",
+]
+
+[project.scripts]
+writing-intelligence-mcp = "writing_intelligence.mcp_server:run_mcp_server"
+kaboo-mcp = "writing_intelligence.mcp_server:run_mcp_server"
+kaboo-http = "writing_intelligence.mcp_http_server:main"
+
+[project.urls]
+Homepage = "https://github.com/somebodyishere-kgp/Kaboo.ai"
+Repository = "https://github.com/somebodyishere-kgp/Kaboo.ai"
+Issues = "https://github.com/somebodyishere-kgp/Kaboo.ai/issues"
+
+[tool.setuptools.packages.find]
+include = ["writing_intelligence*"]
+
+[tool.setuptools.package-data]
+writing_intelligence = ["voice_engine/detector_weights.json"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"

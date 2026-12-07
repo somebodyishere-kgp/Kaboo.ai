@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: "pip"
+
+      - name: Install package
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Verify package imports, MCP protocol, and OpenAPI schema
+        run: |
+          python -c "import json; from writing_intelligence.mcp_server import handle_jsonrpc_message; from writing_intelligence.mcp_http_server import build_openapi_spec; from writing_intelligence.voice_engine import VoiceStore; res = handle_jsonrpc_message(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list'})); assert len(res['result']['tools']) == 6; spec = build_openapi_spec(); assert '/tools/humanize_flagged_spans' in spec['paths']; assert VoiceStore().load('example') is not None; print('Kaboo.ai smoke check passed cleanly.')"

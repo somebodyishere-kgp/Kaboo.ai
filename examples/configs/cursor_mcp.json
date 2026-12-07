@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "kaboo-writing": {
+      "command": "python",
+      "args": ["-m", "writing_intelligence.mcp_server"],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "PYTHONIOENCODING": "utf-8",
+        "DOBBO_OLLAMA_MODEL": "qwen3.5:9b"
+      }
+    }
+  }
+}

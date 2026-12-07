@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "kaboo-writing": {
+      "command": "python",
+      "args": ["-m", "writing_intelligence.mcp_server"],
+      "cwd": "/ABSOLUTE/PATH/TO/Kaboo.ai",
+      "env": {
+        "PYTHONIOENCODING": "utf-8"
+      }
+    }
+  }
+}
