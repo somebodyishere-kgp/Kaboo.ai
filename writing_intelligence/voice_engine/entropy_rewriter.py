@@ -809,9 +809,13 @@ class EntropyRewriter:
                 if scored is None:
                     continue
                 cand_obj, cand_rep, cand_max_para = scored
+                cand_z = float(cand_rep.signals.get("win_z_mean", 0.0))
+                orig_z = float(before_report.signals.get("win_z_mean", 0.0))
+                curvature_improved = orig_z < -4.5 and cand_z > orig_z + 0.4
                 if cand_obj < best_obj and (
                     cand_rep.ai_probability <= before_report.ai_probability + 2.0
                     or cand_max_para < before_max_para - 5.0
+                    or curvature_improved
                 ):
                     best_text, best_report, best_obj = cand, cand_rep, cand_obj
                     best_sem, best_ppl = sc["sem_sim"], sc["ppl"]
@@ -840,6 +844,13 @@ class EntropyRewriter:
                 )
             )
 
+        report_warnings: List[str] = []
+        if best_text == clean:
+            report_warnings.append(
+                f"No Stage-4 candidate improved the draft cleanly (valid_candidates={len(candidates)}, "
+                f"fact_lock_failures={fact_lock_failures}); returned original text unchanged."
+            )
+
         q_dict = cls._evaluate_quality(clean, best_text, voice=voice, metrics_version=metrics_version)
         return EntropyRewriteReport(
             strength=mode,
@@ -855,6 +866,7 @@ class EntropyRewriter:
             fact_lock_failures=fact_lock_failures,
             quality_metrics=q_dict,
             stages_executed=stages_trace,
+            warnings=report_warnings,
         )
 
     @staticmethod
