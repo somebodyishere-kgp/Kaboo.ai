@@ -106,9 +106,8 @@ class StructuralPreparer:
 
     @staticmethod
     def protect_urls(text: str) -> Tuple[str, Dict[str, str]]:
-        """Replace URLs with plain alphabetic tokens during Stage-4 paraphrasing so models don't corrupt links."""
+        """Replace URLs with compact synthetic URLs during Stage-4 paraphrasing so models don't scramble paths."""
         mapping: Dict[str, str] = {}
-        tags = ("Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta")
 
         def _repl(match: re.Match) -> str:
             raw = match.group(0)
@@ -116,8 +115,8 @@ class StructuralPreparer:
             while raw and raw[-1] in ".,;:!?)":
                 trail = raw[-1] + trail
                 raw = raw[:-1]
-            idx = len(mapping)
-            token = f"ProjectLink{tags[idx] if idx < len(tags) else idx}"
+            idx = len(mapping) + 1
+            token = f"https://ref{idx}.local"
             mapping[token] = raw
             return token + trail
 
@@ -304,7 +303,7 @@ class CandidateGenerator:
 
         text = re.sub(r"(\d)\.\s+(\d)", r"\1.\2", text)
         text = re.sub(
-            r"\b(?:KNOWN|ORIGINAL|PARAPHRASED|REVISED)\s+(?:TEXT|NAME|INFO|AUTHOR)\s*:\s*(?:(?:user|assistant|system)\b)?\s*",
+            r"\b(?:KNOWN|ORIGINAL|PARAPHRASED|REVISED)\s+(?:TEXT|NAME|INFO|AUTHOR|FACTS?|USERS?)\s*(?::\s*(?:(?:user|assistant|system)\b)?\s*)?",
             "",
             text,
             flags=re.I,
@@ -506,7 +505,7 @@ class CandidateSelector:
                 embs = QualityEvaluatorV2._mean_pool_embeddings(tok, mod, [orig, rev])
                 return float(torch.sum(embs[0] * embs[1]).item())
 
-            return float(QualityEvaluatorV2._with_model(QualityEvaluatorV2.STS_REPO, AutoModel, False, _run))
+            return float(QualityEvaluatorV2._with_model(QualityEvaluatorV2.STS_REPO, AutoModel, True, _run))
         except FileNotFoundError:
             return 1.0
         except Exception as exc:
@@ -517,7 +516,7 @@ class CandidateSelector:
     def safe_nli_max_contradiction(orig: str, rev: str) -> float:
         """Return max un-entailed forward NLI contradiction score when DeBERTa NLI is cached locally."""
         try:
-            _, _, max_contra, flagged = QualityEvaluatorV2._score_nli(orig, rev, keep_cached=False)
+            _, _, max_contra, flagged = QualityEvaluatorV2._score_nli(orig, rev, keep_cached=True)
             unentailed = [
                 float(f["contradiction"])
                 for f in flagged

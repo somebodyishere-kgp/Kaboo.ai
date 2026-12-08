@@ -177,7 +177,7 @@ class FactLockVerifier:
 
         orig_words = len(original.split())
         cand_words = len(cand.split())
-        if cand_words < max(4, int(orig_words * 0.45)) or cand_words > max(18, int(orig_words * 2.0)):
+        if cand_words < max(4, int(orig_words * 0.45)) or cand_words > max(16, int(orig_words * 1.45)):
             return FactLockResult(False, reason="length_out_of_bounds")
 
         cand_lower = cand.lower()
@@ -190,6 +190,32 @@ class FactLockVerifier:
 
         if "[" not in original and re.search(r"\[[^\]]{1,40}\]", cand):
             return FactLockResult(False, reason="bracket_placeholder_leak")
+
+        if re.search(
+            r"https?://ref\d+\.local|\b(?:ProjectLink(?:Alpha|Beta|Gamma|Delta|Epsilon|Zeta|\d+)|AlphaLinkProj)\b",
+            cand,
+            re.IGNORECASE,
+        ) and not re.search(r"https?://ref\d+\.local", original, re.IGNORECASE):
+            return FactLockResult(False, reason="url_placeholder_leak")
+
+        if re.search(
+            r"\b(?:KNOWN|ORIGINAL|PARAPHRASED|REVISED)\s+(?:USERS?|FACTS?|TEXT|NAME|INFO|AUTHOR)\b",
+            cand,
+        ) and not re.search(
+            r"\b(?:KNOWN|ORIGINAL|PARAPHRASED|REVISED)\s+(?:USERS?|FACTS?|TEXT|NAME|INFO|AUTHOR)\b",
+            original,
+        ):
+            return FactLockResult(False, reason="prompt_leak")
+
+        if re.search(r"\b(?:[A-Z]{3,}\s+){4,}[A-Z]{3,}\b", cand) and not re.search(
+            r"\b(?:[A-Z]{3,}\s+){4,}[A-Z]{3,}\b", original
+        ):
+            return FactLockResult(False, reason="caps_hallucination")
+
+        orig_urls = [u.rstrip(".,;:!?)") for u in re.findall(r"https?://\S+", original)]
+        missing_urls = [u for u in orig_urls if u.lower() not in cand_lower]
+        if missing_urls:
+            return FactLockResult(False, missing_entities=missing_urls, reason="missing_urls")
 
         if "\ufffd" in cand and "\ufffd" not in original:
             return FactLockResult(False, reason="unexpected_script_or_encoding")
@@ -730,7 +756,7 @@ class EntropyRewriter:
                 if p_nums <= 5:
                     p_seeds = tuple(17 + p_idx * 13 + attempt * 53 for attempt in range(len(para_temps)))
                     cand_p, cand_p_ai, fl_cnt = cls._pick_best_segment_candidate(
-                        p_text, mode, generate_fn, para_temps, p_seeds, target_para_ai, allow_prefill=False
+                        p_text, mode, generate_fn, para_temps, p_seeds, target_para_ai, allow_prefill=(mode != "light")
                     )
                     fact_lock_failures += fl_cnt
                     if cand_p is not None:
